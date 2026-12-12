@@ -616,14 +616,14 @@
   (function boot(){
     renderLegend();
     var hash = (location.hash || "").replace(/^#/, "");
-    var key = null, who = null;
+    var key = null, who = null, fromHash = false;
     if (hash){
       var params = {};
       hash.split("&").forEach(function(pair){
         var i = pair.indexOf("=");
         if (i > 0) params[decodeURIComponent(pair.slice(0,i))] = decodeURIComponent(pair.slice(i+1));
       });
-      if (params.t) key = params.t;
+      if (params.t) { key = params.t; fromHash = true; }
       if (params.u) who = params.u;
       // 주소창 기록에 키가 남지 않게 지운다
       try{ history.replaceState(null, "", location.pathname + location.search); }catch(e){}
@@ -645,8 +645,11 @@
         startPolling();
       }).catch(function(err){
         state.key = null;
-        try{ localStorage.removeItem(KEY_STORAGE); }catch(e){}
-        showLock(err.message === "key" ? "접속 키가 만료됐어요. 다시 입력해 주세요." : "연결에 실패했어요. 잠시 뒤 다시 시도해 주세요.");
+        // 저장해 둔 키가 틀렸을 때만 지운다. 주소로 받은 키가 틀렸으면 저장본은 그대로 둔다.
+        if (!fromHash){ try{ localStorage.removeItem(KEY_STORAGE); }catch(e){} }
+        if (err.message === "key") showLock("접속 키가 맞지 않아요. 다시 입력해 주세요.");
+        else if (err.message === "notfound") showLock("대화 파일에 접근하지 못했어요. 키의 저장소 권한을 확인해 주세요.");
+        else showLock("연결에 실패했어요. 잠시 뒤 다시 시도해 주세요.");
       });
     } else {
       showLock("");
