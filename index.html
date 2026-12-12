@@ -85,21 +85,43 @@
   .fsbtn{min-width:52px; min-height:48px; font-weight:800; font-size:1em}
   .who{display:flex; gap:10px; align-items:center; flex-wrap:wrap}
   .live{display:inline-block; width:10px; height:10px; border-radius:50%; background:var(--ok); margin-right:6px}
-  /* ── 고정 결론 패널 ── */
+  /* ── 고정 결론 패널 (5단) ── */
   #conclusion{
     position:sticky; top:0; z-index:6; margin:0 0 18px;
     background:var(--panel2); border:3px solid var(--accent); border-radius:16px;
     box-shadow:0 8px 24px rgba(0,0,0,.35);
+    display:flex; flex-direction:column; max-height:82vh;
   }
-  #conclusion .chead{display:flex; align-items:center; justify-content:space-between; gap:10px; padding:14px 16px 0}
-  #conclusion h2{font-size:1.05em; margin:0; color:var(--text)}
-  #conclusion .ctopic{font-weight:800; font-size:1.08em; color:var(--accent); margin:10px 0 6px; padding:0 16px}
-  #conclusion .cbody{padding:0 16px 14px}
-  #conclusion .csum{white-space:pre-wrap; overflow-wrap:anywhere; margin:0 0 10px}
-  #conclusion ol{margin:6px 0 0; padding-left:1.4em}
-  #conclusion li{margin:6px 0; line-height:1.55}
-  #conclusion .cmeta{color:var(--muted); font-size:.8em; padding:0 16px 12px}
-  #conclusion.collapsed .cbody, #conclusion.collapsed .ctopic, #conclusion.collapsed .cmeta{display:none}
+  #conclusion .chead{display:flex; align-items:center; justify-content:space-between; gap:10px; padding:14px 16px 8px}
+  #conclusion h2{font-size:1.1em; margin:0; color:var(--text)}
+  #conclusion .cscroll{overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; padding:0 16px 6px; min-height:0}
+  #conclusion .cscroll:focus-visible{outline:3px solid var(--accent); outline-offset:-3px}
+  #conclusion .csec{margin:16px 0 0}
+  #conclusion .csec:first-child{margin-top:4px}
+  #conclusion .clabel{
+    display:flex; align-items:center; gap:10px; margin:0 0 8px;
+    font-size:1.04em; font-weight:900; color:var(--text); line-height:1.3;
+  }
+  #conclusion .cnum{
+    flex:0 0 auto; display:inline-flex; align-items:center; justify-content:center;
+    width:1.7em; height:1.7em; border-radius:999px; font-size:.86em; font-weight:900;
+    background:var(--accent); color:var(--accent-text); font-variant-numeric:tabular-nums;
+  }
+  #conclusion .ctopictxt{
+    margin:0; font-size:1.28em; font-weight:900; line-height:1.45; color:var(--text);
+    white-space:pre-wrap; overflow-wrap:anywhere;
+  }
+  #conclusion .csub{font-size:.94em; font-weight:900; color:var(--muted); margin:0 0 2px}
+  #conclusion .cblock{
+    margin:0; font-size:1.04em; line-height:1.65; font-weight:600; color:var(--text);
+    white-space:pre-wrap; overflow-wrap:anywhere;
+  }
+  #conclusion ul, #conclusion ol{margin:0; padding-left:1.5em}
+  #conclusion li{margin:9px 0; line-height:1.6; font-size:1.04em; font-weight:600; color:var(--text); overflow-wrap:anywhere}
+  #conclusion .cgroup + .cgroup{margin-top:12px}
+  #conclusion .cmeta{color:var(--muted); font-size:.82em; padding:8px 16px 12px; margin:0; border-top:2px solid var(--line)}
+  #conclusion.collapsed{max-height:none}
+  #conclusion.collapsed .cscroll, #conclusion.collapsed .cmeta{display:none}
   #consToggle{min-height:44px; min-width:44px; font-size:1em}
   @media (prefers-reduced-motion: reduce){ *{transition:none !important; animation:none !important} }
 </style>
@@ -151,17 +173,10 @@
 
   <section id="conclusion" class="hide" aria-labelledby="cons-title">
     <div class="chead">
-      <h2 id="cons-title">📌 최종 결론 · 액션 아이템</h2>
+      <h2 id="cons-title">📌 최종 결론</h2>
       <button class="ghost" type="button" id="consToggle" aria-expanded="true" aria-controls="cons-body">접기</button>
     </div>
-    <p class="ctopic" id="cons-topic"></p>
-    <div class="cbody" id="cons-body">
-      <p class="csum" id="cons-summary"></p>
-      <div id="cons-actions-wrap" class="hide">
-        <strong>할 일</strong>
-        <ol id="cons-actions"></ol>
-      </div>
-    </div>
+    <div class="cscroll" id="cons-body" tabindex="0" role="region" aria-label="결론 내용"></div>
     <p class="cmeta" id="cons-meta"></p>
   </section>
 
@@ -292,7 +307,183 @@
     });
   }
 
-  // ── 고정 결론 패널 ────────────────────────────────────────────
+  // ── 고정 결론 패널 (주제 · 핵심 아이디어 · 합의/남은 이견 · 액션 아이템 · 생성된 결과물) ──
+  var CONS_EMPTY = "아직 결론이 없어요. 회의를 끝까지 진행하면 여기에 제미나이의 최종 결론이 다섯 칸으로 크게 고정돼요.";
+
+  function normKey(k){
+    return String(k == null ? "" : k).trim().toLowerCase().replace(/[\s_\-\/·ㆍ]/g, "");
+  }
+  function pickField(obj, names){
+    if (!obj || typeof obj !== "object") return null;
+    var want = {}, i, k;
+    for (i = 0; i < names.length; i++) want[normKey(names[i])] = true;
+    for (k in obj){
+      if (!Object.prototype.hasOwnProperty.call(obj, k)) continue;
+      var v = obj[k];
+      if (want[normKey(k)] && v != null && v !== "" && !(Array.isArray(v) && !v.length)) return v;
+    }
+    return null;
+  }
+  function toList(v){
+    var out = [];
+    if (v == null) return out;
+    if (Array.isArray(v)){
+      v.forEach(function(it){
+        if (it && typeof it === "object") it = it.text || it.content || it.title || "";
+        var s = String(it == null ? "" : it).trim();
+        if (s) out.push(s);
+      });
+    } else if (typeof v === "object"){
+      Object.keys(v).forEach(function(k){ out = out.concat(toList(v[k])); });
+    } else {
+      String(v).split(/\n/).forEach(function(line){
+        var s = line.trim().replace(/^[-•·*0-9.)\s]+/, "").trim();
+        if (s) out.push(s);
+      });
+    }
+    return out.slice(0, 12);
+  }
+  function splitConsensus(v){
+    var cons = [], diffs = [];
+    if (v && !Array.isArray(v) && typeof v === "object"){
+      cons = toList(v.consensus || v.agreed || v["합의"] || v["합의된 점"]);
+      diffs = toList(v.diffs || v.disagreements || v.remaining || v["남은 이견"] || v["이견"]);
+      return { consensus: cons, diffs: diffs };
+    }
+    toList(v).forEach(function(s){
+      var m = s.match(/^\s*([^:：\-–—]{1,12})\s*[:：\-–—]\s*(.+)$/);
+      var label = m ? normKey(m[1]) : normKey(s);
+      var body = m ? m[2].trim() : s;
+      if (/^(이견|남은이견|미합의|쟁점|반대|확인필요|diff|disagreement)/.test(label)) diffs.push(body);
+      else if (/^(합의|합의점|동의|공통|consensus|agreed)/.test(label)) cons.push(body);
+      else cons.push(s);
+    });
+    return { consensus: cons, diffs: diffs };
+  }
+  function normalizeConclusion(c){
+    c = (c && typeof c === "object") ? c : {};
+    var cd = pickField(c, ["consensus_and_diffs", "consensus", "합의된 점 / 남은 이견", "합의점", "이견"]);
+    if (cd == null){
+      for (var k in c){
+        if (Object.prototype.hasOwnProperty.call(c, k) && /합의|이견|consensus|diff/i.test(String(k))){ cd = c[k]; break; }
+      }
+    }
+    var cdParts = (cd == null) ? { consensus: [], diffs: [] } : splitConsensus(cd);
+    var summary = pickField(c, ["summary", "요약", "결론"]);
+    return {
+      topic: String(pickField(c, ["topic", "주제", "title"]) || "").trim(),
+      ideas: toList(pickField(c, ["ideas", "핵심 아이디어", "아이디어", "key_ideas"])),
+      consensus: cdParts.consensus,
+      diffs: cdParts.diffs,
+      actions: toList(pickField(c, ["actions", "action_items", "액션 아이템", "할 일"])),
+      deliverables: toList(pickField(c, ["deliverables", "생성된 결과물", "결과물", "outputs"])),
+      summary: summary ? String(summary).trim() : "",
+      updated_at: c.updated_at || "",
+      sender: c.sender || ""
+    };
+  }
+
+  function consSection(num, label, fill){
+    var sec = document.createElement("section");
+    sec.className = "csec";
+    var h = document.createElement("h3");
+    h.className = "clabel";
+    if (num){
+      var b = document.createElement("span");
+      b.className = "cnum";
+      b.setAttribute("aria-hidden", "true");
+      b.textContent = String(num);
+      h.appendChild(b);
+    }
+    var t = document.createElement("span");
+    t.textContent = label;
+    h.appendChild(t);
+    sec.appendChild(h);
+    fill(sec);
+    return sec;
+  }
+  function consList(items, ordered){
+    var el = document.createElement(ordered ? "ol" : "ul");
+    items.forEach(function(x){
+      var li = document.createElement("li");
+      li.textContent = x;
+      el.appendChild(li);
+    });
+    return el;
+  }
+  function consText(text, cls){
+    var p = document.createElement("p");
+    p.className = cls || "cblock";
+    p.textContent = text;
+    return p;
+  }
+  function consGroup(label, items){
+    var g = document.createElement("div");
+    g.className = "cgroup";
+    g.appendChild(consText(label, "csub"));
+    g.appendChild(consList(items, false));
+    return g;
+  }
+
+  function renderConclusion(cons){
+    var box = $("conclusion"), body = $("cons-body"), meta = $("cons-meta"), toggle = $("consToggle");
+    if (!box || !body) return;
+    var n = normalizeConclusion(cons);
+    var hasAny = !!(n.topic || n.ideas.length || n.consensus.length || n.diffs.length ||
+                    n.actions.length || n.deliverables.length || n.summary);
+    body.innerHTML = "";
+    box.classList.remove("hide");
+    if (!hasAny){
+      body.appendChild(consText(CONS_EMPTY));
+      meta.textContent = "결론은 ① 주제 ② 핵심 아이디어 ③ 합의·남은 이견 ④ 액션 아이템 ⑤ 생성된 결과물 다섯 칸으로 정리돼요.";
+      toggle.classList.add("hide");
+      box.classList.remove("collapsed");
+      toggle.textContent = "접기";
+      toggle.setAttribute("aria-expanded", "true");
+      return;
+    }
+    toggle.classList.remove("hide");
+    // 새 5단 형식에서는 번호를 붙이고, 예전 형식(요약+할 일)은 번호 없이 보여 준다.
+    var numbered = !!(n.ideas.length || n.consensus.length || n.diffs.length || n.deliverables.length);
+    var num = function(k){ return numbered ? k : 0; };
+
+    if (n.topic){
+      body.appendChild(consSection(num(1), "주제", function(sec){
+        sec.appendChild(consText(n.topic, "ctopictxt"));
+      }));
+    }
+    if (n.summary){
+      body.appendChild(consSection(0, "결론 요약", function(sec){
+        sec.appendChild(consText(n.summary));
+      }));
+    }
+    if (n.ideas.length){
+      body.appendChild(consSection(num(2), "핵심 아이디어", function(sec){
+        sec.appendChild(consList(n.ideas, true));
+      }));
+    }
+    if (n.consensus.length || n.diffs.length){
+      body.appendChild(consSection(num(3), "합의된 점 / 남은 이견", function(sec){
+        if (n.consensus.length) sec.appendChild(consGroup("합의된 점", n.consensus));
+        if (n.diffs.length) sec.appendChild(consGroup("남은 이견", n.diffs));
+      }));
+    }
+    if (n.actions.length){
+      body.appendChild(consSection(num(4), "액션 아이템 · 바로 쓸 수 있는 것", function(sec){
+        sec.appendChild(consList(n.actions, true));
+      }));
+    }
+    if (n.deliverables.length){
+      body.appendChild(consSection(num(5), "생성된 결과물", function(sec){
+        sec.appendChild(consList(n.deliverables, false));
+      }));
+    }
+    meta.textContent = (n.updated_at ? "정리: " + fmtTime(n.updated_at) + " · " : "") +
+      (n.sender || "제미나이") + "가 정리 · 다섯 칸";
+  }
+  // 화면 점검용(결론 데이터를 넣어 그려 보는 함수). 회의실 동작에는 영향이 없다.
+  window.renderConclusionPanel = renderConclusion;
+
   function readConclusion(){
     return fetch(CONS_API + "?ref=main&t=" + Date.now(), { headers: headers(), cache:"no-store" })
       .then(function(r){
@@ -305,34 +496,6 @@
         try{ return JSON.parse(b64decode(data.content)); }catch(e){ return null; }
       })
       .catch(function(){ return null; });
-  }
-
-  function renderConclusion(cons){
-    var box = $("conclusion");
-    var acts = (cons && Array.isArray(cons.actions)) ? cons.actions : [];
-    if (!cons || (!cons.summary && !acts.length)){
-      box.classList.remove("hide");
-      $("cons-topic").textContent = "";
-      $("cons-summary").textContent = "아직 결론이 없어요. 회의를 끝까지 진행하면 여기에 제미나이의 최종 결론과 할 일이 크게 고정돼요.";
-      $("cons-actions-wrap").classList.add("hide");
-      $("cons-meta").textContent = "진행 순서: 뮤즈 아이디어 → Groq 검증 → 코하루 실행안 → 제미나이 결론";
-      $("consToggle").classList.add("hide");
-      return;
-    }
-    $("consToggle").classList.remove("hide");
-    box.classList.remove("hide");
-    $("cons-topic").textContent = cons.topic ? "주제: " + cons.topic : "";
-    $("cons-summary").textContent = cons.summary || "";
-    var ol = $("cons-actions");
-    ol.innerHTML = "";
-    acts.forEach(function(a){
-      var li = document.createElement("li");
-      li.textContent = String(a);
-      ol.appendChild(li);
-    });
-    $("cons-actions-wrap").classList.toggle("hide", acts.length === 0);
-    $("cons-meta").textContent = (cons.updated_at ? "정리: " + fmtTime(cons.updated_at) + " · " : "") +
-      (cons.sender || "제미나이") + "가 정리";
   }
 
   function loadConclusion(){
