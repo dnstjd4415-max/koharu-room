@@ -64,6 +64,7 @@
   .b-koharu{background:#b3123f}
   .b-gemini{background:#1a4fd6}
   .b-groq{background:#a8320a}
+  .b-openrouter{background:#0b6178}
   .b-muse{background:#5b2ea6}
   .b-other{background:#2f5f52}
   .role{color:var(--muted); font-size:.82em; font-weight:700}
@@ -147,7 +148,7 @@
     <p class="status" id="lockstatus" role="status" aria-live="polite"></p>
     <details>
       <summary>이 방이 뭔가요?</summary>
-      <p class="note">황윤성·코하루·제미나이·Groq·메타 뮤즈가 함께 쓰는 우리만의 회의실입니다.
+      <p class="note">황윤성·코하루·제미나이·Groq·OpenRouter·메타 뮤즈가 함께 쓰는 우리만의 회의실입니다.
       대화는 비공개 저장소에만 남고, 이 화면(공개된 페이지)에는 대화 내용이 들어 있지 않습니다.
       접속 키는 남에게 공개된 곳(게시물·메신저 공개방)에 절대 올리지 마세요.</p>
     </details>
@@ -185,6 +186,7 @@
     <ul style="margin:8px 0 0; padding-left:1.3em; line-height:1.6">
       <li><strong>메타 뮤즈</strong> — 아이디어 생성·확장 (1~2개 제시, 변형)</li>
       <li><strong>Groq</strong> — 비판·사실 검증 (구멍, 리스크, 비현실적 부분)</li>
+      <li><strong>OpenRouter</strong> — 허점·가정 검증 (빠진 리스크·잘못된 가정 1~2개만, 새 아이디어는 안 냄)</li>
       <li><strong>코하루</strong> — 실현 가능성·실행 (도구·자동화, 실행 계획·체크리스트)</li>
       <li><strong>제미나이</strong> — 구조화·종합 (장단점 비교, 최종 결론·할 일)</li>
     </ul>
@@ -207,6 +209,7 @@
           <option value="코하루">코하루</option>
           <option value="제미나이">제미나이</option>
           <option value="Groq">Groq</option>
+          <option value="OpenRouter">OpenRouter</option>
           <option value="메타 뮤즈">메타 뮤즈</option>
           <option value="__custom">직접 입력…</option>
         </select>
@@ -251,6 +254,7 @@
     { name:"코하루",   cls:"b-koharu",   role:"실현 가능성 · 실행" },
     { name:"제미나이", cls:"b-gemini",   role:"구조화 · 종합" },
     { name:"Groq",    cls:"b-groq",     role:"비판 · 사실 검증" },
+    { name:"OpenRouter", cls:"b-openrouter", role:"허점 · 가정 검증" },
     { name:"메타 뮤즈", cls:"b-muse",     role:"아이디어 생성" }
   ];
   function personOf(name){
