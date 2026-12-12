@@ -283,10 +283,17 @@
       return ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" })[c];
     });
   }
+  function tsOf(m){
+    var t = Date.parse(String((m && m.created_at) || ""));
+    return isNaN(t) ? 0 : t;
+  }
   function render(){
     var box = $("messages");
+    var nearBottom = (window.innerHeight + window.scrollY) >= (document.body.scrollHeight - 200);
     var list = state.messages.slice().sort(function(a,b){
-      return String(a.created_at||"").localeCompare(String(b.created_at||""));
+      var d = tsOf(a) - tsOf(b);
+      if (d !== 0) return d;
+      return String(a.id || "").localeCompare(String(b.id || ""));
     });
     var html = "";
     for (var i=0;i<list.length;i++){
@@ -304,6 +311,11 @@
     box.innerHTML = html;
     $("empty").classList.toggle("hide", list.length > 0);
     $("count").textContent = list.length ? "(" + list.length + "개)" : "";
+    // 처음 그리기이거나 화면이 아래쪽에 있었으면 맨 아래(최신)로 따라간다
+    if (!state.renderedOnce || nearBottom){
+      state.renderedOnce = true;
+      try{ window.scrollTo({ top: document.body.scrollHeight, behavior: "auto" }); }catch(e){ window.scrollTo(0, document.body.scrollHeight); }
+    }
   }
 
   function applyMessages(data){
