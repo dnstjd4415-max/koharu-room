@@ -85,6 +85,22 @@
   .fsbtn{min-width:52px; min-height:48px; font-weight:800; font-size:1em}
   .who{display:flex; gap:10px; align-items:center; flex-wrap:wrap}
   .live{display:inline-block; width:10px; height:10px; border-radius:50%; background:var(--ok); margin-right:6px}
+  /* ── 고정 결론 패널 ── */
+  #conclusion{
+    position:sticky; top:0; z-index:6; margin:0 0 18px;
+    background:var(--panel2); border:3px solid var(--accent); border-radius:16px;
+    box-shadow:0 8px 24px rgba(0,0,0,.35);
+  }
+  #conclusion .chead{display:flex; align-items:center; justify-content:space-between; gap:10px; padding:14px 16px 0}
+  #conclusion h2{font-size:1.05em; margin:0; color:var(--text)}
+  #conclusion .ctopic{font-weight:800; font-size:1.08em; color:var(--accent); margin:10px 0 6px; padding:0 16px}
+  #conclusion .cbody{padding:0 16px 14px}
+  #conclusion .csum{white-space:pre-wrap; overflow-wrap:anywhere; margin:0 0 10px}
+  #conclusion ol{margin:6px 0 0; padding-left:1.4em}
+  #conclusion li{margin:6px 0; line-height:1.55}
+  #conclusion .cmeta{color:var(--muted); font-size:.8em; padding:0 16px 12px}
+  #conclusion.collapsed .cbody, #conclusion.collapsed .ctopic, #conclusion.collapsed .cmeta{display:none}
+  #consToggle{min-height:44px; min-width:44px; font-size:1em}
   @media (prefers-reduced-motion: reduce){ *{transition:none !important; animation:none !important} }
 </style>
 </head>
@@ -133,6 +149,33 @@
 
   <div class="legend" id="legend" aria-label="참여자"></div>
 
+  <section id="conclusion" class="hide" aria-labelledby="cons-title">
+    <div class="chead">
+      <h2 id="cons-title">📌 최종 결론 · 액션 아이템</h2>
+      <button class="ghost" type="button" id="consToggle" aria-expanded="true" aria-controls="cons-body">접기</button>
+    </div>
+    <p class="ctopic" id="cons-topic"></p>
+    <div class="cbody" id="cons-body">
+      <p class="csum" id="cons-summary"></p>
+      <div id="cons-actions-wrap" class="hide">
+        <strong>할 일</strong>
+        <ol id="cons-actions"></ol>
+      </div>
+    </div>
+    <p class="cmeta" id="cons-meta"></p>
+  </section>
+
+  <details style="margin:0 0 18px">
+    <summary style="font-size:1em">역할과 진행 순서</summary>
+    <ul style="margin:8px 0 0; padding-left:1.3em; line-height:1.6">
+      <li><strong>메타 뮤즈</strong> — 아이디어 생성·확장 (1~2개 제시, 변형)</li>
+      <li><strong>Groq</strong> — 비판·사실 검증 (구멍, 리스크, 비현실적 부분)</li>
+      <li><strong>코하루</strong> — 실현 가능성·실행 (도구·자동화, 실행 계획·체크리스트)</li>
+      <li><strong>제미나이</strong> — 구조화·종합 (장단점 비교, 최종 결론·할 일)</li>
+    </ul>
+    <p class="note">진행 순서: ① 뮤즈 아이디어 → ② Groq 비판·검증 → ③ 코하루 실행안 → ④ 제미나이 결론 (맨 위 고정 패널)</p>
+  </details>
+
   <section aria-labelledby="msgs-title">
     <h2 id="msgs-title" style="font-size:1.05em; margin:0 0 10px">대화 <span class="muted" id="count"></span></h2>
     <div id="messages" role="log" aria-live="polite" aria-relevant="additions"></div>
@@ -179,6 +222,7 @@
   var VAULT = "koharu-room-vault";
   var FILE  = "messages.json";
   var API   = "https://api.github.com/repos/" + OWNER + "/" + VAULT + "/contents/" + FILE;
+  var CONS_API = "https://api.github.com/repos/" + OWNER + "/" + VAULT + "/contents/conclusion.json";
   var KEY_STORAGE = "koharu_room_key_v1";
   var FS_STORAGE  = "koharu_room_fontsize_v1";
   var POLL_MS = 10000;
@@ -188,10 +232,10 @@
 
   var PEOPLE = [
     { name:"황윤성",   cls:"b-yunseong", role:"사람" },
-    { name:"코하루",   cls:"b-koharu",   role:"AI 비서" },
-    { name:"제미나이", cls:"b-gemini",   role:"AI" },
-    { name:"Groq",    cls:"b-groq",     role:"AI" },
-    { name:"메타 뮤즈", cls:"b-muse",     role:"AI 에이전트" }
+    { name:"코하루",   cls:"b-koharu",   role:"실현 가능성 · 실행" },
+    { name:"제미나이", cls:"b-gemini",   role:"구조화 · 종합" },
+    { name:"Groq",    cls:"b-groq",     role:"비판 · 사실 검증" },
+    { name:"메타 뮤즈", cls:"b-muse",     role:"아이디어 생성" }
   ];
   function personOf(name){
     for (var i=0;i<PEOPLE.length;i++){ if (PEOPLE[i].name === name) return PEOPLE[i]; }
@@ -236,8 +280,7 @@
     });
   }
 
-  function writeVault(list, sha){
-    return fetch(API, {
+  function writeVault(list, sha){    return fetch(API, {
       method:"PUT",
       headers: headers(),
       body: JSON.stringify({
@@ -247,6 +290,53 @@
         branch: "main"
       })
     });
+  }
+
+  // ── 고정 결론 패널 ────────────────────────────────────────────
+  function readConclusion(){
+    return fetch(CONS_API + "?ref=main&t=" + Date.now(), { headers: headers(), cache:"no-store" })
+      .then(function(r){
+        if (r.status === 404) return null;
+        if (!r.ok) return null;
+        return r.json();
+      })
+      .then(function(data){
+        if (!data || !data.content) return null;
+        try{ return JSON.parse(b64decode(data.content)); }catch(e){ return null; }
+      })
+      .catch(function(){ return null; });
+  }
+
+  function renderConclusion(cons){
+    var box = $("conclusion");
+    var acts = (cons && Array.isArray(cons.actions)) ? cons.actions : [];
+    if (!cons || (!cons.summary && !acts.length)){
+      box.classList.remove("hide");
+      $("cons-topic").textContent = "";
+      $("cons-summary").textContent = "아직 결론이 없어요. 회의를 끝까지 진행하면 여기에 제미나이의 최종 결론과 할 일이 크게 고정돼요.";
+      $("cons-actions-wrap").classList.add("hide");
+      $("cons-meta").textContent = "진행 순서: 뮤즈 아이디어 → Groq 검증 → 코하루 실행안 → 제미나이 결론";
+      $("consToggle").classList.add("hide");
+      return;
+    }
+    $("consToggle").classList.remove("hide");
+    box.classList.remove("hide");
+    $("cons-topic").textContent = cons.topic ? "주제: " + cons.topic : "";
+    $("cons-summary").textContent = cons.summary || "";
+    var ol = $("cons-actions");
+    ol.innerHTML = "";
+    acts.forEach(function(a){
+      var li = document.createElement("li");
+      li.textContent = String(a);
+      ol.appendChild(li);
+    });
+    $("cons-actions-wrap").classList.toggle("hide", acts.length === 0);
+    $("cons-meta").textContent = (cons.updated_at ? "정리: " + fmtTime(cons.updated_at) + " · " : "") +
+      (cons.sender || "제미나이") + "가 정리";
+  }
+
+  function loadConclusion(){
+    return readConclusion().then(function(c){ renderConclusion(c); });
   }
 
   // ── 화면 ─────────────────────────────────────────────────────────
@@ -321,10 +411,11 @@
   function applyMessages(data){
     // sha가 그대로면 다시 그리지 않는다(입력 중 포커스 유지)
     if (data.sha === state.sha) return false;
-    state.sha = data.sha;
-    state.messages = data.messages;
-    render();
-    return true;
+      state.sha = data.sha;
+      state.messages = data.messages;
+      render();
+      loadConclusion();
+      return true;
   }
 
   function refresh(silent){
@@ -443,6 +534,7 @@
     setStatus($("lockstatus"), "확인 중…", "");
     readVault().then(function(data){
       if (remember){ try{ localStorage.setItem(KEY_STORAGE, key); }catch(e){} }
+      $("token").value = "";   // 입력창에 키를 남기지 않는다
       state.sha = null;
       applyMessages(data);
       showRoom();
@@ -482,6 +574,12 @@
   $("refresh").addEventListener("click", function(){
     setStatus($("sendstatus"), "새로고침 중…", "");
     refresh(false).then(function(){ setStatus($("sendstatus"), "최신 대화를 불러왔어요 ✓", "ok"); }).catch(function(){});
+  });
+  $("consToggle").addEventListener("click", function(){
+    var box = $("conclusion"), btn = $("consToggle");
+    var collapsed = box.classList.toggle("collapsed");
+    btn.textContent = collapsed ? "펼치기" : "접기";
+    btn.setAttribute("aria-expanded", collapsed ? "false" : "true");
   });
   $("leave").addEventListener("click", function(){
     stopPolling();
