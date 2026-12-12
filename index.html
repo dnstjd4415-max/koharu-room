@@ -240,6 +240,7 @@
   var CONS_API = "https://api.github.com/repos/" + OWNER + "/" + VAULT + "/contents/conclusion.json";
   var KEY_STORAGE = "koharu_room_key_v1";
   var FS_STORAGE  = "koharu_room_fontsize_v1";
+  var CONS_OPEN   = "koharu_room_cons_open_v1";   // "0"이면 접힌 채로 기억
   var POLL_MS = 10000;
 
   var $ = function(id){ return document.getElementById(id); };
@@ -480,9 +481,16 @@
     }
     meta.textContent = (n.updated_at ? "정리: " + fmtTime(n.updated_at) + " · " : "") +
       (n.sender || "제미나이") + "가 정리 · 다섯 칸";
+    // 지난번에 접어 두었으면 그대로 접어 둔다.
+    var savedOpen = null;
+    try{ savedOpen = localStorage.getItem(CONS_OPEN); }catch(e){}
+    var collapsed = savedOpen === "0";
+    box.classList.toggle("collapsed", collapsed);
+    toggle.textContent = collapsed ? "펼치기" : "접기";
+    toggle.setAttribute("aria-expanded", collapsed ? "false" : "true");
     // 패널 안에서 내용이 넘치면, 안에서 밀어 더 볼 수 있다고 알려 준다.
     requestAnimationFrame(function(){
-      if (body.scrollHeight - body.clientHeight > 6){
+      if (!collapsed && body.scrollHeight - body.clientHeight > 6){
         meta.textContent += " · 안에서 밀어 더 보기";
       }
     });
@@ -749,6 +757,7 @@
     var collapsed = box.classList.toggle("collapsed");
     btn.textContent = collapsed ? "펼치기" : "접기";
     btn.setAttribute("aria-expanded", collapsed ? "false" : "true");
+    try{ localStorage.setItem(CONS_OPEN, collapsed ? "0" : "1"); }catch(e){}
   });
   $("leave").addEventListener("click", function(){
     stopPolling();
