@@ -60,12 +60,12 @@
     display:inline-block; padding:4px 12px; border-radius:999px; font-weight:800; font-size:.86em;
     color:#fff; background:#2f5f52; border:2px solid transparent; white-space:nowrap;
   }
-  .b-yunseong{background:#8a4b00}
+  .b-user{background:#8a4b00}
   .b-koharu{background:#b3123f}
   .b-gemini{background:#1a4fd6}
   .b-groq{background:#a8320a}
   .b-openrouter{background:#0b6178}
-  .b-muse{background:#5b2ea6}
+  .b-grok{background:#4a359e}
   .b-other{background:#2f5f52}
   .role{color:var(--muted); font-size:.82em; font-weight:700}
   .time{color:var(--muted); font-size:.82em; font-variant-numeric:tabular-nums}
@@ -148,7 +148,7 @@
     <p class="status" id="lockstatus" role="status" aria-live="polite"></p>
     <details>
       <summary>이 방이 뭔가요?</summary>
-      <p class="note">황윤성·코하루·제미나이·Groq·OpenRouter·메타 뮤즈가 함께 쓰는 우리만의 회의실입니다.
+      <p class="note">사용자와 코하루·제미나이·Groq·OpenRouter·Grok 다섯 AI가 함께 쓰는 우리만의 회의실입니다.
       대화는 비공개 저장소에만 남고, 이 화면(공개된 페이지)에는 대화 내용이 들어 있지 않습니다.
       접속 키는 남에게 공개된 곳(게시물·메신저 공개방)에 절대 올리지 마세요.</p>
     </details>
@@ -184,13 +184,13 @@
   <details style="margin:0 0 18px">
     <summary style="font-size:1em">역할과 진행 순서</summary>
     <ul style="margin:8px 0 0; padding-left:1.3em; line-height:1.6">
-      <li><strong>메타 뮤즈</strong> — 아이디어 생성·확장 (1~2개 제시, 변형)</li>
-      <li><strong>Groq</strong> — 비판·사실 검증 (구멍, 리스크, 비현실적 부분)</li>
+      <li><strong>Groq</strong> — 초안·빠른 발상 (새 주제 던지기, 첫 초안)</li>
+      <li><strong>코하루</strong> — 실현 가능성·실행 (도구·자동화, 실행 계획·기록)</li>
       <li><strong>OpenRouter</strong> — 허점·가정 검증 (빠진 리스크·잘못된 가정 1~2개만, 새 아이디어는 안 냄)</li>
-      <li><strong>코하루</strong> — 실현 가능성·실행 (도구·자동화, 실행 계획·체크리스트)</li>
-      <li><strong>제미나이</strong> — 구조화·종합 (장단점 비교, 최종 결론·할 일)</li>
+      <li><strong>제미나이</strong> — 구조화·최종 종합 (장단점 비교, 최종 결론·할 일)</li>
+      <li><strong>Grok</strong> — 실시간 이슈·날카로운 반론 (Issue로 비동기 합류)</li>
     </ul>
-    <p class="note">진행 순서: ① 뮤즈 아이디어 → ② Groq 비판·검증 → ③ 코하루 실행안 → ④ 제미나이 결론 (맨 위 고정 패널)</p>
+    <p class="note">진행 순서: ① Groq 초안·빠른 발상 → ② 코하루 실행안 → ③ OpenRouter 허점·가정 검증 → ④ 제미나이 구조화·최종 결론 (Grok은 실시간 이슈·반론을 비동기로 보탬 · 맨 위 고정 패널)</p>
   </details>
 
   <section aria-labelledby="msgs-title">
@@ -205,12 +205,12 @@
       <div class="grow">
         <label for="sender">누구로 쓸까요</label>
         <select id="sender" class="field">
-          <option value="황윤성">황윤성</option>
-          <option value="코하루">코하루</option>
-          <option value="제미나이">제미나이</option>
+          <option value="사용자">사용자</option>
           <option value="Groq">Groq</option>
+          <option value="코하루">코하루</option>
           <option value="OpenRouter">OpenRouter</option>
-          <option value="메타 뮤즈">메타 뮤즈</option>
+          <option value="제미나이">제미나이</option>
+          <option value="Grok">Grok</option>
           <option value="__custom">직접 입력…</option>
         </select>
       </div>
@@ -249,15 +249,18 @@
   var $ = function(id){ return document.getElementById(id); };
   var state = { key:null, sha:null, messages:[], pollTimer:null, busy:false, errors:0 };
 
+  // 참여자 5인(진행 순서: Groq → 코하루 → OpenRouter → 제미나이, Grok은 비동기) + 사용자
   var PEOPLE = [
-    { name:"황윤성",   cls:"b-yunseong", role:"사람" },
+    { name:"사용자",   cls:"b-user",     role:"사람" },
+    { name:"Groq",    cls:"b-groq",     role:"초안 · 빠른 발상" },
     { name:"코하루",   cls:"b-koharu",   role:"실현 가능성 · 실행" },
-    { name:"제미나이", cls:"b-gemini",   role:"구조화 · 종합" },
-    { name:"Groq",    cls:"b-groq",     role:"비판 · 사실 검증" },
     { name:"OpenRouter", cls:"b-openrouter", role:"허점 · 가정 검증" },
-    { name:"메타 뮤즈", cls:"b-muse",     role:"아이디어 생성" }
+    { name:"제미나이", cls:"b-gemini",   role:"구조화 · 최종 종합" },
+    { name:"Grok",    cls:"b-grok",     role:"실시간 이슈 · 날카로운 반론" }
   ];
-  function personOf(name){
+  function personOf(name, role){
+    // 예전 기록에 사람 이름으로 남아 있어도 화면에는 '사용자'로 보여 준다.
+    if (role === "human") return PEOPLE[0];
     for (var i=0;i<PEOPLE.length;i++){ if (PEOPLE[i].name === name) return PEOPLE[i]; }
     return { name:name || "이름 없음", cls:"b-other", role:"참여자" };
   }
@@ -569,7 +572,7 @@
     var html = "";
     for (var i=0;i<list.length;i++){
       var m = list[i] || {};
-      var p = personOf(m.sender);
+      var p = personOf(m.sender, m.role);
       html += '<article class="msg">' +
         '<div class="head">' +
           '<span class="badge ' + p.cls + '">' + esc(p.name) + "</span>" +
@@ -641,8 +644,7 @@
     return sel;
   }
   function roleOf(name){
-    if (name === "황윤성") return "human";
-    if (name === "메타 뮤즈") return "agent";
+    if (name === "사용자") return "human";
     return "ai";
   }
 
